@@ -221,7 +221,8 @@ contactForm.addEventListener("submit", (event) => {
     .then(async (response) => {
       const result = await response.json().catch(() => null);
       if (!response.ok || !(result?.success === true || result?.success === "true")) {
-        throw new Error("The message could not be sent. Please try again or email Victor directly.");
+        const serviceMessage = typeof result?.message === "string" ? result.message : "";
+        throw new Error(serviceMessage || "The email service did not accept the message. Check for an activation email, then try again.");
       }
 
       contactForm.reset();
@@ -231,7 +232,9 @@ contactForm.addEventListener("submit", (event) => {
     })
     .catch((error) => {
       formStatus.classList.add("is-error");
-      formStatus.textContent = error.message || "Something went wrong. Please try again or email Victor directly.";
+      formStatus.textContent = error.message === "Failed to fetch"
+        ? "Could not reach the email service. Check your connection and try again, or email Victor directly."
+        : error.message || "Something went wrong. Please try again or email Victor directly.";
     })
     .finally(() => {
       submitButton.disabled = false;

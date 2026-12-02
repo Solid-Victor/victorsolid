@@ -174,7 +174,7 @@ projectDialog.addEventListener("click", (event) => {
   if (event.target === projectDialog) projectDialog.close();
 });
 
-// Validate client-side, then hand the message to the visitor's email app.
+// Validate client-side, then send the note through FormSubmit's AJAX endpoint.
 const contactForm = document.querySelector("#contact-form");
 const formStatus = document.querySelector("#form-status");
 const submitButton = contactForm.querySelector(".form-submit");
@@ -200,16 +200,44 @@ contactForm.addEventListener("submit", (event) => {
 
   submitButton.disabled = true;
   submitButton.classList.add("is-loading");
-  submitLabel.textContent = "Opening email…";
+  submitLabel.textContent = "Sending note…";
   formStatus.classList.remove("is-error");
-  formStatus.textContent = "Opening your email app with the message ready to send…";
+  formStatus.textContent = "Sending your project note…";
+
   const fields = new FormData(contactForm);
-  const subject = encodeURIComponent(fields.get("subject"));
-  const body = encodeURIComponent(`From: ${fields.get("fullname")} (${fields.get("email")})\n\n${fields.get("message")}`);
-  window.location.href = `mailto:victorcontents@gmail.com?subject=${subject}&body=${body}`;
-  submitButton.disabled = false;
-  submitButton.classList.remove("is-loading");
-  submitLabel.textContent = "Continue by email";
+  const payload = Object.fromEntries(fields.entries());
+  payload._subject = `Project inquiry: ${fields.get("subject")}`;
+  payload._replyto = fields.get("email");
+  payload._template = "table";
+
+  fetch("https://formsubmit.co/ajax/victorcontents@gmail.com", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify(payload),
+  })
+    .then(async (response) => {
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !(result?.success === true || result?.success === "true")) {
+        throw new Error("The message could not be sent. Please try again or email Victor directly.");
+      }
+
+      contactForm.reset();
+      formFields.forEach((field) => field.removeAttribute("aria-invalid"));
+      formStatus.classList.remove("is-error");
+      formStatus.textContent = "Thanks — your project note has been sent.";
+    })
+    .catch((error) => {
+      formStatus.classList.add("is-error");
+      formStatus.textContent = error.message || "Something went wrong. Please try again or email Victor directly.";
+    })
+    .finally(() => {
+      submitButton.disabled = false;
+      submitButton.classList.remove("is-loading");
+      submitLabel.textContent = "Send project note";
+    });
 });
 
 document.querySelector("#current-year").textContent = new Date().getFullYear();
